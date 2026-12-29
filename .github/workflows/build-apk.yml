@@ -1,0 +1,46 @@
+name: Build JARVIS Android APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract Android project
+        run: unzip -q jarvis-android-companion.zip -d extracted
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Download wake word models
+        run: |
+          mkdir -p app/src/main/assets/wakeword
+          BASE="https://github.com/dscripka/openWakeWord/releases/download/v0.5.1"
+          curl -fL "$BASE/melspectrogram.onnx" -o app/src/main/assets/wakeword/melspectrogram.onnx
+          curl -fL "$BASE/embedding_model.onnx" -o app/src/main/assets/wakeword/embedding_model.onnx
+          curl -fL "$BASE/hey_jarvis_v0.1.onnx" -o app/src/main/assets/wakeword/hey_jarvis_v0.1.onnx
+        working-directory: extracted/android-companion
+
+      - name: Build APK
+        run: gradle assembleDebug --stacktrace --no-daemon
+        working-directory: extracted/android-companion
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-companion-debug-apk
+          path: extracted/android-companion/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
